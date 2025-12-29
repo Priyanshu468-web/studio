@@ -4,15 +4,15 @@ import { DashboardLayout } from '@/components/dashboard-layout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { useAuth } from '@/hooks/use-auth';
 import { useCollection } from '@/firebase';
-import { collection, query, where, doc, updateDoc, arrayUnion, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { collection, query, where, doc, writeBatch, serverTimestamp, arrayUnion } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { useMemoFirebase } from '@/firebase/provider';
 import type { Resource, Session, Booking } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Building, Users, Clock, PlusCircle } from 'lucide-react';
+import { Building, Users, PlusCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { CreateSessionDialog } from '@/components/create-session-dialog';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -162,35 +162,29 @@ export default function DashboardPage() {
   );
   const { data: sessions, isLoading: isSessionsLoading } = useCollection<Session>(sessionsQuery);
 
-  const bookingsQuery = useMemoFirebase(
-    () => (user ? collection(db, 'bookings') : null),
-    [db, user]
-  );
-  const { data: bookings, isLoading: isBookingsLoading } = useCollection<Booking>(bookingsQuery);
-
   const userBookingsQuery = useMemoFirebase(
     () => (user ? query(collection(db, 'bookings'), where('studentId', '==', user.id)) : null),
     [db, user]
   );
   const { data: userBookings, isLoading: isUserBookingsLoading } = useCollection<Booking>(userBookingsQuery);
 
-  const isLoading = isAuthLoading || isResourcesLoading || isSessionsLoading || isBookingsLoading || isUserBookingsLoading;
+  const isLoading = isAuthLoading || isResourcesLoading || isSessionsLoading || isUserBookingsLoading;
 
   const handleNewSessionClick = (resource: Resource) => {
     setSelectedResource(resource);
     setIsSessionDialogOpen(true);
   };
   
-  const upcomingBookings = useMemoFirebase(() => {
-    if (!userBookings || !sessions) return [];
+  const upcomingBookings = useMemo(() => {
+    if (!userBookings || !sessions || !resources) return [];
     return userBookings.map(booking => {
       const session = sessions.find(s => s.id === booking.sessionId);
-      const resource = resources?.find(r => r.id === booking.resourceId);
+      const resource = resources.find(r => r.id === booking.resourceId);
       if (session && resource && session.startTime.toDate() > new Date()) {
         return { ...booking, session, resource };
       }
       return null;
-    }).filter(Boolean);
+    }).filter(Boolean) as ({ session: Session; resource: Resource } & Booking)[];
   }, [userBookings, sessions, resources]);
 
   return (
@@ -240,9 +234,9 @@ export default function DashboardPage() {
                 </div>
                 </div>
             ))}
-            {!isLoading && resources && sessions && bookings && user ? (
+            {!isLoading && resources && sessions && userBookings && user ? (
                 resources.map((resource) => (
-                    <ResourceCard key={resource.id} resource={resource} sessions={sessions} userBookings={bookings} user={user} onNewSession={handleNewSessionClick} />
+                    <ResourceCard key={resource.id} resource={resource} sessions={sessions} userBookings={userBookings} user={user} onNewSession={handleNewSessionClick} />
                 ))
             ) : !isLoading ? (
                 <p className="text-muted-foreground col-span-full">
