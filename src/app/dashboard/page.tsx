@@ -43,7 +43,12 @@ function SessionCard({ session, onBook, isBooked, canBook }: { session: Session;
 }
 
 function ResourceCard({ resource, sessions, user, onNewSession }: { resource: Resource; sessions: Session[]; user: any; onNewSession: (resource: Resource) => void; }) {
-  const resourceSessions = sessions.filter(s => s.resourceId === resource.id && s.isActive);
+  // Filter for sessions that are for this resource, active, AND have not ended yet.
+  const resourceSessions = sessions.filter(s => 
+    s.resourceId === resource.id && 
+    s.isActive &&
+    s.endTime.toDate() > new Date()
+  );
   const isTeacher = user?.role === 'teacher';
 
   const { toast } = useToast();
@@ -256,4 +261,3 @@ export default function DashboardPage() {
     </DashboardLayout>
   );
 }
-    
