@@ -137,7 +137,7 @@ service cloud.firestore {
      */
     match /bookings/{bookingId} {
       allow get: if isOwner(resource.data.studentId) || isAdmin();
-      allow list: if isAdmin() || (request.query.limit <= 10 && request.auth.uid == request.query.filters.studentId);
+      allow list: if isAdmin() || request.query.filters.studentId == request.auth.uid;
       allow create: if isSignedIn() && isCreatingOwnDoc('studentId');
       allow update: if false; // Bookings are typically created and deleted, not updated.
       allow delete: if isOwner(resource.data.studentId) || isAdmin();
