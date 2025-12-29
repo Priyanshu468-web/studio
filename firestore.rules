@@ -131,13 +131,13 @@ service cloud.firestore {
     /**
      * @description Controls access to student bookings for sessions.
      * @path /bookings/{bookingId}
-     * @allow A student can (create) a booking for themselves. The student who made the booking can (get) and (delete) it.
+     * @allow A student can (create) a booking for themselves. The student who made the booking can (get) and (delete) it. A student can also (list) bookings if the query is filtering by their studentId.
      * @deny A student cannot view another student's booking. Listing all bookings is forbidden for non-admins to protect privacy.
-     * @principle Enforces strict document ownership. Listing is disabled for non-admins on this top-level collection to prevent data leakage.
+     * @principle Enforces strict document ownership.
      */
     match /bookings/{bookingId} {
       allow get: if isOwner(resource.data.studentId) || isAdmin();
-      allow list: if isAdmin();
+      allow list: if isAdmin() || (request.query.get('studentId') == request.auth.uid);
       allow create: if isSignedIn() && isCreatingOwnDoc('studentId');
       allow update: if false; // Bookings are typically created and deleted, not updated.
       allow delete: if isOwner(resource.data.studentId) || isAdmin();
