@@ -68,7 +68,7 @@ interface CreateBookingDialogProps {
   resource: Resource;
 }
 
-const hours = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
+const hours = Array.from({ length: 12 }, (_, i) => String(i + 1));
 const minutes = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 const meridiems = ['AM', 'PM'];
 
@@ -204,7 +204,7 @@ export function CreateBookingDialog({ isOpen, onOpenChange, resource }: CreateBo
                           )}
                         >
                           {field.value ? (
-                            format(field.value, 'PPP')
+                            format(field.value, 'EEE : dd MMM yyyy')
                           ) : (
                             <span>Pick a date</span>
                           )}
