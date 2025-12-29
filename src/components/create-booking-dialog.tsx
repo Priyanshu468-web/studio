@@ -21,7 +21,6 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { CalendarIcon, Loader2 } from 'lucide-react';
@@ -34,20 +33,44 @@ import { addDoc, collection, doc, serverTimestamp, writeBatch } from 'firebase/f
 import type { Resource } from '@/lib/types';
 import { errorEmitter } from '@/firebase';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
 
 const bookingSchema = z.object({
-  date: z.date({
-    required_error: 'A date is required.',
-  }),
-  startTime: z.string().regex(/^(0[1-9]|1[0-2]):[0-5][0-9] (AM|PM)$/, 'Invalid time format. Use HH:MM AM/PM'),
-  endTime: z.string().regex(/^(0[1-9]|1[0-2]):[0-5][0-9] (AM|PM)$/, 'Invalid time format. Use HH:MM AM/PM'),
-});
+    date: z.date({
+      required_error: 'A date is required.',
+    }),
+    startHour: z.string().min(1, 'Hour is required'),
+    startMinute: z.string().min(1, 'Minute is required'),
+    startMeridiem: z.string().min(1, 'AM/PM is required'),
+    endHour: z.string().min(1, 'Hour is required'),
+    endMinute: z.string().min(1, 'Minute is required'),
+    endMeridiem: z.string().min(1, 'AM/PM is required'),
+  }).refine(data => {
+      const { startHour, startMinute, startMeridiem, endHour, endMinute, endMeridiem } = data;
+      const get24Hour = (hourStr: string, meridiem: string) => {
+        let hour = parseInt(hourStr, 10);
+        if (meridiem === 'PM' && hour < 12) hour += 12;
+        if (meridiem === 'AM' && hour === 12) hour = 0;
+        return hour;
+      };
+      const startTime = get24Hour(startHour, startMeridiem) * 60 + parseInt(startMinute, 10);
+      const endTime = get24Hour(endHour, endMeridiem) * 60 + parseInt(endMinute, 10);
+      return endTime > startTime;
+  }, {
+      message: "End time must be after start time.",
+      path: ["endHour"],
+  });
 
 interface CreateBookingDialogProps {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   resource: Resource;
 }
+
+const hours = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
+const minutes = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
+const meridiems = ['AM', 'PM'];
 
 export function CreateBookingDialog({ isOpen, onOpenChange, resource }: CreateBookingDialogProps) {
   const [loading, setLoading] = useState(false);
@@ -58,10 +81,14 @@ export function CreateBookingDialog({ isOpen, onOpenChange, resource }: CreateBo
   const form = useForm<z.infer<typeof bookingSchema>>({
     resolver: zodResolver(bookingSchema),
     defaultValues: {
-      date: undefined,
-      startTime: '',
-      endTime: '',
-    },
+        date: undefined,
+        startHour: '',
+        startMinute: '',
+        startMeridiem: '',
+        endHour: '',
+        endMinute: '',
+        endMeridiem: '',
+      },
   });
 
   // Reset form when dialog is closed
@@ -71,15 +98,15 @@ export function CreateBookingDialog({ isOpen, onOpenChange, resource }: CreateBo
     }
   }, [isOpen, form]);
   
-  const parseTime = (date: Date, timeStr: string) => {
-    const [time, modifier] = timeStr.split(' ');
-    let [hours, minutes] = time.split(':').map(Number);
-    if (modifier === 'PM' && hours < 12) hours += 12;
-    if (modifier === 'AM' && hours === 12) hours = 0;
+  const parseTime = (date: Date, hourStr: string, minuteStr: string, meridiem: string) => {
+    let hours = parseInt(hourStr, 10);
+    if (meridiem === 'PM' && hours < 12) hours += 12;
+    if (meridiem === 'AM' && hours === 12) hours = 0; // Midnight case
     const newDate = new Date(date);
-    newDate.setHours(hours, minutes, 0, 0);
+    newDate.setHours(hours, parseInt(minuteStr, 10), 0, 0);
     return newDate;
   };
+  
 
   async function onSubmit(values: z.infer<typeof bookingSchema>) {
     if (!user) {
@@ -93,14 +120,8 @@ export function CreateBookingDialog({ isOpen, onOpenChange, resource }: CreateBo
 
     setLoading(true);
     try {
-      const startTime = parseTime(values.date, values.startTime);
-      const endTime = parseTime(values.date, values.endTime);
-
-      if (startTime >= endTime) {
-        form.setError('endTime', { message: 'End time must be after start time.' });
-        setLoading(false);
-        return;
-      }
+      const startTime = parseTime(values.date, values.startHour, values.startMinute, values.startMeridiem);
+      const endTime = parseTime(values.date, values.endHour, values.endMinute, values.endMeridiem);
       
       const batch = writeBatch(db);
 
@@ -157,7 +178,7 @@ export function CreateBookingDialog({ isOpen, onOpenChange, resource }: CreateBo
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Book: {resource.name}</DialogTitle>
           <DialogDescription>
@@ -207,33 +228,22 @@ export function CreateBookingDialog({ isOpen, onOpenChange, resource }: CreateBo
                 </FormItem>
               )}
             />
-            <div className="grid grid-cols-2 gap-4">
-                <FormField
-                control={form.control}
-                name="startTime"
-                render={({ field }) => (
-                    <FormItem>
-                    <FormLabel>Start Time</FormLabel>
-                    <FormControl>
-                        <Input placeholder="e.g. 10:00 AM" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                    </FormItem>
-                )}
-                />
-                <FormField
-                control={form.control}
-                name="endTime"
-                render={({ field }) => (
-                    <FormItem>
-                    <FormLabel>End Time</FormLabel>
-                    <FormControl>
-                        <Input placeholder="e.g. 11:00 AM" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                    </FormItem>
-                )}
-                />
+            <div className="space-y-2">
+                <FormLabel>Start Time</FormLabel>
+                <div className="grid grid-cols-3 gap-2">
+                    <FormField control={form.control} name="startHour" render={({field}) => (<FormItem><Select onValueChange={field.onChange} defaultValue={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Hour" /></SelectTrigger></FormControl><SelectContent>{hours.map(h=><SelectItem key={`sh-${h}`} value={h}>{h}</SelectItem>)}</SelectContent></Select><FormMessage /></FormItem>)} />
+                    <FormField control={form.control} name="startMinute" render={({field}) => (<FormItem><Select onValueChange={field.onChange} defaultValue={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Min" /></SelectTrigger></FormControl><SelectContent>{minutes.map(m=><SelectItem key={`sm-${m}`} value={m}>{m}</SelectItem>)}</SelectContent></Select><FormMessage /></FormItem>)} />
+                    <FormField control={form.control} name="startMeridiem" render={({field}) => (<FormItem><Select onValueChange={field.onChange} defaultValue={field.value}><FormControl><SelectTrigger><SelectValue placeholder="AM/PM" /></SelectTrigger></FormControl><SelectContent>{meridiems.map(m=><SelectItem key={`smer-${m}`} value={m}>{m}</SelectItem>)}</SelectContent></Select><FormMessage /></FormItem>)} />
+                </div>
+            </div>
+            <div className="space-y-2">
+                <FormLabel>End Time</FormLabel>
+                <div className="grid grid-cols-3 gap-2">
+                    <FormField control={form.control} name="endHour" render={({field}) => (<FormItem><Select onValueChange={field.onChange} defaultValue={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Hour" /></SelectTrigger></FormControl><SelectContent>{hours.map(h=><SelectItem key={`eh-${h}`} value={h}>{h}</SelectItem>)}</SelectContent></Select><FormMessage /></FormItem>)} />
+                    <FormField control={form.control} name="endMinute" render={({field}) => (<FormItem><Select onValueChange={field.onChange} defaultValue={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Min" /></SelectTrigger></FormControl><SelectContent>{minutes.map(m=><SelectItem key={`em-${m}`} value={m}>{m}</SelectItem>)}</SelectContent></Select><FormMessage /></FormItem>)} />
+                    <FormField control={form.control} name="endMeridiem" render={({field}) => (<FormItem><Select onValueChange={field.onChange} defaultValue={field.value}><FormControl><SelectTrigger><SelectValue placeholder="AM/PM" /></SelectTrigger></FormControl><SelectContent>{meridiems.map(m=><SelectItem key={`emer-${m}`} value={m}>{m}</SelectItem>)}</SelectContent></Select><FormMessage /></FormItem>)} />
+                </div>
+                {form.formState.errors.endHour && <p className="text-sm font-medium text-destructive">{form.formState.errors.endHour.message}</p>}
             </div>
 
             <DialogFooter>
