@@ -21,25 +21,20 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Calendar } from '@/components/ui/calendar';
-import { CalendarIcon, Loader2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { format } from 'date-fns';
+import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore } from '@/firebase';
 import { useAuth } from '@/hooks/use-auth';
-import { addDoc, collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { writeBatch, doc, collection, serverTimestamp } from 'firebase/firestore';
 import type { Resource } from '@/lib/types';
 import { errorEmitter } from '@/firebase';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-
 const bookingSchema = z.object({
-    date: z.date({
-      required_error: 'A date is required.',
-    }),
+    day: z.string().min(1, 'Day is required.'),
+    month: z.string().min(1, 'Month is required.'),
+    year: z.string().min(1, 'Year is required.'),
     startHour: z.string().min(1, 'Hour is required'),
     startMinute: z.string().min(1, 'Minute is required'),
     startMeridiem: z.string().min(1, 'AM/PM is required'),
@@ -71,6 +66,16 @@ interface CreateBookingDialogProps {
 const hours = Array.from({ length: 12 }, (_, i) => String(i + 1));
 const minutes = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 const meridiems = ['AM', 'PM'];
+const days = Array.from({ length: 31 }, (_, i) => String(i + 1));
+const months = [
+  { value: '0', label: 'Jan' }, { value: '1', label: 'Feb' }, { value: '2', label: 'Mar' },
+  { value: '3', label: 'Apr' }, { value: '4', label: 'May' }, { value: '5', label: 'Jun' },
+  { value: '6', label: 'Jul' }, { value: '7', label: 'Aug' }, { value: '8', label: 'Sep' },
+  { value: '9', label: 'Oct' }, { value: '10', label: 'Nov' }, { value: '11', label: 'Dec' },
+];
+const currentYear = new Date().getFullYear();
+const years = Array.from({ length: 5 }, (_, i) => String(currentYear + i));
+
 
 export function CreateBookingDialog({ isOpen, onOpenChange, resource }: CreateBookingDialogProps) {
   const [loading, setLoading] = useState(false);
@@ -81,7 +86,9 @@ export function CreateBookingDialog({ isOpen, onOpenChange, resource }: CreateBo
   const form = useForm<z.infer<typeof bookingSchema>>({
     resolver: zodResolver(bookingSchema),
     defaultValues: {
-        date: undefined,
+        day: '',
+        month: '',
+        year: '',
         startHour: '',
         startMinute: '',
         startMeridiem: '',
@@ -98,13 +105,11 @@ export function CreateBookingDialog({ isOpen, onOpenChange, resource }: CreateBo
     }
   }, [isOpen, form]);
   
-  const parseTime = (date: Date, hourStr: string, minuteStr: string, meridiem: string) => {
+  const parseTime = (year: number, month: number, day: number, hourStr: string, minuteStr: string, meridiem: string) => {
     let hours = parseInt(hourStr, 10);
     if (meridiem === 'PM' && hours < 12) hours += 12;
     if (meridiem === 'AM' && hours === 12) hours = 0; // Midnight case
-    const newDate = new Date(date);
-    newDate.setHours(hours, parseInt(minuteStr, 10), 0, 0);
-    return newDate;
+    return new Date(year, month, day, hours, parseInt(minuteStr, 10));
   };
   
 
@@ -120,8 +125,12 @@ export function CreateBookingDialog({ isOpen, onOpenChange, resource }: CreateBo
 
     setLoading(true);
     try {
-      const startTime = parseTime(values.date, values.startHour, values.startMinute, values.startMeridiem);
-      const endTime = parseTime(values.date, values.endHour, values.endMinute, values.endMeridiem);
+      const year = parseInt(values.year, 10);
+      const month = parseInt(values.month, 10);
+      const day = parseInt(values.day, 10);
+
+      const startTime = parseTime(year, month, day, values.startHour, values.startMinute, values.startMeridiem);
+      const endTime = parseTime(year, month, day, values.endHour, values.endMinute, values.endMeridiem);
       
       const batch = writeBatch(db);
 
@@ -189,47 +198,15 @@ export function CreateBookingDialog({ isOpen, onOpenChange, resource }: CreateBo
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
-            <FormField
-              control={form.control}
-              name="date"
-              render={({ field }) => (
-                <FormItem className="flex flex-col">
-                  <FormLabel>Date</FormLabel>
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <FormControl>
-                        <Button
-                          variant={'outline'}
-                          className={cn(
-                            'w-full pl-3 text-left font-normal',
-                            !field.value && 'text-muted-foreground'
-                          )}
-                        >
-                          {field.value ? (
-                            format(field.value, 'EEE : dd MMM yyyy')
-                          ) : (
-                            <span>Pick a date</span>
-                          )}
-                          <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                        </Button>
-                      </FormControl>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0" align="start">
-                      <Calendar
-                        mode="single"
-                        selected={field.value}
-                        onSelect={field.onChange}
-                        disabled={(date) =>
-                          date < new Date(new Date().setHours(0,0,0,0))
-                        }
-                        initialFocus
-                      />
-                    </PopoverContent>
-                  </Popover>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            <div className="space-y-2">
+                <FormLabel>Date</FormLabel>
+                <div className="grid grid-cols-3 gap-2">
+                    <FormField control={form.control} name="day" render={({field}) => (<FormItem><Select onValueChange={field.onChange} defaultValue={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Day" /></SelectTrigger></FormControl><SelectContent>{days.map(d=><SelectItem key={`d-${d}`} value={d}>{d}</SelectItem>)}</SelectContent></Select><FormMessage /></FormItem>)} />
+                    <FormField control={form.control} name="month" render={({field}) => (<FormItem><Select onValueChange={field.onChange} defaultValue={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Month" /></SelectTrigger></FormControl><SelectContent>{months.map(m=><SelectItem key={`m-${m.value}`} value={m.value}>{m.label}</SelectItem>)}</SelectContent></Select><FormMessage /></FormItem>)} />
+                    <FormField control={form.control} name="year" render={({field}) => (<FormItem><Select onValueChange={field.onChange} defaultValue={field.value}><FormControl><SelectTrigger><SelectValue placeholder="Year" /></SelectTrigger></FormControl><SelectContent>{years.map(y=><SelectItem key={`y-${y}`} value={y}>{y}</SelectItem>)}</SelectContent></Select><FormMessage /></FormItem>)} />
+                </div>
+            </div>
+
             <div className="space-y-2">
                 <FormLabel>Start Time</FormLabel>
                 <div className="grid grid-cols-3 gap-2">
