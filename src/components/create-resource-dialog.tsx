@@ -59,8 +59,8 @@ export function CreateResourceDialog({ isOpen, onOpenChange }: CreateResourceDia
         type: undefined,
         name: '',
         roomNumber: '',
-        floor: undefined,
-        capacity: undefined,
+        floor: '' as any,
+        capacity: '' as any,
     },
   });
 
