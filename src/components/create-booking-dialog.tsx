@@ -128,11 +128,12 @@ export function CreateBookingDialog({ isOpen, onOpenChange, resource }: CreateBo
       // 1. Create the session
       const sessionRef = doc(collection(db, 'sessions'));
       const sessionData = {
+          id: sessionRef.id,
           resourceId: resource.id,
           teacherId: user.id, // Assuming the booker is the teacher for the session
           teacherName: user.name,
-          startTime: startTime.getTime(),
-          endTime: endTime.getTime(),
+          startTime: startTime,
+          endTime: endTime,
           isActive: true
       };
       batch.set(sessionRef, sessionData);
@@ -140,6 +141,7 @@ export function CreateBookingDialog({ isOpen, onOpenChange, resource }: CreateBo
       // 2. Create the booking
       const bookingRef = doc(collection(db, 'bookings'));
       const bookingData = {
+          id: bookingRef.id,
           sessionId: sessionRef.id,
           resourceId: resource.id,
           studentId: user.id, // User who books is the student

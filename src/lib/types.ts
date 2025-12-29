@@ -1,5 +1,5 @@
 import type { User as FirebaseUser } from 'firebase/auth';
-import { FieldValue } from 'firebase/firestore';
+import { FieldValue, Timestamp } from 'firebase/firestore';
 
 export interface User {
   id: string;
@@ -35,8 +35,8 @@ export interface Session {
   resourceId: string;
   teacherId: string;
   teacherName: string;
-  startTime: number; // timestamp
-  endTime: number; // timestamp
+  startTime: Timestamp;
+  endTime: Timestamp;
   isActive: boolean;
 }
 
