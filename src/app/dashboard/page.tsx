@@ -185,7 +185,8 @@ export default function DashboardPage() {
     return userBookings.map(booking => {
       const session = sessions.find(s => s.id === booking.sessionId);
       const resource = resources.find(r => r.id === booking.resourceId);
-      if (session && resource && session.startTime.toDate() > new Date()) {
+      // A booking is "upcoming" if its session has not ended yet.
+      if (session && resource && session.endTime.toDate() > new Date()) {
         return { ...booking, session, resource };
       }
       return null;
