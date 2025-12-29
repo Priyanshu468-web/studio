@@ -38,6 +38,8 @@ export interface Session {
   startTime: Timestamp;
   endTime: Timestamp;
   isActive: boolean;
+  // Add a field to store student bookings
+  bookedBy: string[]; // Array of student IDs
 }
 
 export interface Booking {

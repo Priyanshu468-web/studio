@@ -25,13 +25,13 @@ import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore } from '@/firebase';
 import { useAuth } from '@/hooks/use-auth';
-import { writeBatch, doc, collection, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, setDoc } from 'firebase/firestore';
 import type { Resource } from '@/lib/types';
 import { errorEmitter } from '@/firebase';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-const bookingSchema = z.object({
+const sessionSchema = z.object({
     day: z.string().min(1, 'Day is required.'),
     month: z.string().min(1, 'Month is required.'),
     year: z.string().min(1, 'Year is required.'),
@@ -57,7 +57,7 @@ const bookingSchema = z.object({
       path: ["endHour"],
   });
 
-interface CreateBookingDialogProps {
+interface CreateSessionDialogProps {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   resource: Resource;
@@ -77,14 +77,14 @@ const currentYear = new Date().getFullYear();
 const years = Array.from({ length: 5 }, (_, i) => String(currentYear + i));
 
 
-export function CreateBookingDialog({ isOpen, onOpenChange, resource }: CreateBookingDialogProps) {
+export function CreateSessionDialog({ isOpen, onOpenChange, resource }: CreateSessionDialogProps) {
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
   const db = useFirestore();
   const { user } = useAuth();
 
-  const form = useForm<z.infer<typeof bookingSchema>>({
-    resolver: zodResolver(bookingSchema),
+  const form = useForm<z.infer<typeof sessionSchema>>({
+    resolver: zodResolver(sessionSchema),
     defaultValues: {
         day: '',
         month: '',
@@ -113,12 +113,12 @@ export function CreateBookingDialog({ isOpen, onOpenChange, resource }: CreateBo
   };
   
 
-  async function onSubmit(values: z.infer<typeof bookingSchema>) {
-    if (!user) {
+  async function onSubmit(values: z.infer<typeof sessionSchema>) {
+    if (!user || user.role !== 'teacher') {
       toast({
         variant: 'destructive',
         title: 'Error',
-        description: 'You must be logged in to book a resource.',
+        description: 'You must be a teacher to create a session.',
       });
       return;
     }
@@ -132,55 +132,41 @@ export function CreateBookingDialog({ isOpen, onOpenChange, resource }: CreateBo
       const startTime = parseTime(year, month, day, values.startHour, values.startMinute, values.startMeridiem);
       const endTime = parseTime(year, month, day, values.endHour, values.endMinute, values.endMeridiem);
       
-      const batch = writeBatch(db);
-
-      // 1. Create the session
       const sessionRef = doc(collection(db, 'sessions'));
       const sessionData = {
           id: sessionRef.id,
           resourceId: resource.id,
-          teacherId: user.id, // Assuming the booker is the teacher for the session
+          teacherId: user.id,
           teacherName: user.name,
           startTime: startTime,
           endTime: endTime,
-          isActive: true
+          isActive: true,
+          bookedBy: []
       };
-      batch.set(sessionRef, sessionData);
-
-      // 2. Create the booking
-      const bookingRef = doc(collection(db, 'bookings'));
-      const bookingData = {
-          id: bookingRef.id,
-          sessionId: sessionRef.id,
-          resourceId: resource.id,
-          studentId: user.id, // User who books is the student
-          studentName: user.name,
-          bookedAt: serverTimestamp()
-      };
-      batch.set(bookingRef, bookingData);
-
-      await batch.commit();
+      
+      setDoc(sessionRef, sessionData).catch(error => {
+        errorEmitter.emit(
+          'permission-error',
+          new FirestorePermissionError({
+            path: sessionRef.path,
+            operation: 'create',
+            requestResourceData: sessionData,
+          })
+        )
+      })
 
       toast({
         title: 'Success!',
-        description: `Your booking for ${resource.name} has been confirmed.`,
+        description: `Your session for ${resource.name} has been created.`,
       });
       form.reset();
       onOpenChange(false);
     } catch (error: any) {
-        console.error("Error creating booking: ", error);
-        errorEmitter.emit(
-          'permission-error',
-          new FirestorePermissionError({
-            path: 'bookings or sessions',
-            operation: 'create',
-            requestResourceData: values,
-          })
-        );
+        console.error("Error creating session: ", error);
         toast({
           variant: 'destructive',
           title: 'Uh oh! Something went wrong.',
-          description: error.message || 'Could not create the booking.',
+          description: error.message || 'Could not create the session.',
         });
     } finally {
       setLoading(false);
@@ -191,9 +177,9 @@ export function CreateBookingDialog({ isOpen, onOpenChange, resource }: CreateBo
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Book: {resource.name}</DialogTitle>
+          <DialogTitle>Create Session for: {resource.name}</DialogTitle>
           <DialogDescription>
-            Select a date and time to book this resource.
+            Select a date and time to create a new session.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -227,7 +213,7 @@ export function CreateBookingDialog({ isOpen, onOpenChange, resource }: CreateBo
 
             <DialogFooter>
               <Button type="submit" disabled={loading}>
-                {loading ? <Loader2 className="animate-spin" /> : 'Confirm Booking'}
+                {loading ? <Loader2 className="animate-spin" /> : 'Create Session'}
               </Button>
             </DialogFooter>
           </form>

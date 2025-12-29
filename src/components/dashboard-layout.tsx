@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { redirect } from 'next/navigation';
 import {
   Sidebar,
   SidebarContent,
@@ -15,7 +14,6 @@ import { Home, PanelLeft, Building, User, LogOut, Settings } from 'lucide-react'
 import { UserNav } from './user-nav';
 import { InfraNexusLogo } from './icons';
 import Link from 'next/link';
-import { Button } from './ui/button';
 
 export function DashboardLayout({ children }: { children: ReactNode }) {
   const navItems = [
