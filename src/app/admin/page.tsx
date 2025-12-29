@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/table";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { useAuth } from "@/hooks/use-auth";
 
 function getInitials(name: string) {
   const names = name.split(' ');
@@ -29,12 +30,15 @@ function getInitials(name: string) {
 
 export default function AdminPage() {
   const db = useFirestore();
+  const { user, loading: isAuthLoading } = useAuth();
 
   const teachersQuery = useMemoFirebase(
-    () => query(collection(db, 'users'), where('role', '==', 'teacher')),
-    [db]
+    () => (user ? query(collection(db, 'users'), where('role', '==', 'teacher')) : null),
+    [db, user]
   );
-  const { data: teachers, isLoading } = useCollection<User>(teachersQuery);
+  const { data: teachers, isLoading: isTeachersLoading } = useCollection<User>(teachersQuery);
+
+  const isLoading = isAuthLoading || isTeachersLoading;
 
   return (
     <DashboardLayout>

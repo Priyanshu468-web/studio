@@ -68,7 +68,7 @@ service cloud.firestore {
      * @deny A user cannot access another user's profile or bookings.
      */
     match /users/{userId} {
-      allow get: if isOwner(userId) || isAdmin() || resource.data.role == 'teacher';
+      allow get: if isOwner(userId) || isAdmin();
       allow list: if isSignedIn();
       allow create: if isOwner(userId) && request.resource.data.id == userId;
       allow update: if isOwner(userId) || isAdmin();
