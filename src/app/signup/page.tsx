@@ -58,6 +58,25 @@ const SignupForm = ({ role }: { role: Role }) => {
 
   const form = useForm<z.infer<typeof schema>>({
     resolver: zodResolver(schema),
+    defaultValues:
+      role === 'student'
+        ? {
+            name: '',
+            rollNo: '',
+            regNo: '',
+            department: '',
+            course: '',
+            year: undefined,
+            email: '',
+            password: '',
+          }
+        : {
+            name: '',
+            facultyId: '',
+            department: '',
+            email: '',
+            password: '',
+          },
   });
 
   async function onSubmit(values: z.infer<typeof schema>) {
