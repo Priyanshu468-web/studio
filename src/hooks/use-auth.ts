@@ -4,11 +4,12 @@ import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import { useUser, useFirestore } from '@/firebase';
 import type { AppUser } from '@/lib/types';
+import type { User as FirebaseUser } from 'firebase/auth';
 
 export const useAuth = () => {
   const { user: authUser, isUserLoading: loading } = useUser();
   const firestore = useFirestore();
-  const [user, setUser] = useState<AppUser>(null);
+  const [user, setUser] = useState<AppUser | null>(null);
   const [isUserLoading, setIsUserLoading] = useState(true);
 
   useEffect(() => {
@@ -27,13 +28,12 @@ export const useAuth = () => {
 
     const unsubscribe = onSnapshot(userDocRef, (doc) => {
         if (doc.exists()) {
-            setUser(doc.data() as AppUser);
+            setUser({ ...doc.data(), id: doc.id } as AppUser);
         } else {
             setUser(null);
         }
         setIsUserLoading(false);
     }, () => {
-        // Handle error if needed
         setUser(null);
         setIsUserLoading(false);
     });
