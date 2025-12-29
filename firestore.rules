@@ -1,0 +1,160 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * Core Philosophy: This ruleset implements a role-based and ownership-based security model
+     * for a campus resource booking application. Access is primarily divided among Admins,
+     * Teachers, and Students. Admins have broad oversight, while teachers and students have
+     * control over the data they create (resources, sessions, bookings).
+     *
+     * Data Structure: The data is organized into flat, top-level collections for clear
+     * separation of concerns: /users, /resources, /sessions, /bookings, and a special
+     * /roles_admin collection for managing administrative privileges.
+     *
+     * Key Security Decisions:
+     * - Admin Access: A user is considered an admin if a document with their UID exists in the
+     *   /roles_admin collection. This collection is made read-only by the rules to prevent
+     *   client-side privilege escalation; modifications must be done via a trusted backend.
+     * - User Privacy: User profiles in /users are private and can only be accessed by the
+     *   document owner or an admin. Listing the /users collection is disabled for non-admins
+     *   to prevent user enumeration.
+     * - Ownership Model: All writable documents have a clear owner (e.g., `createdBy`, `teacherId`,
+     *   `studentId`). Writes are restricted to the owner of the resource or an admin.
+     * - List Operation Security: To protect sensitive information, `list` operations on collections
+     *   containing private user data (like /bookings) are restricted to admins. This enforces
+     *   a secure-by-default posture, requiring clients to fetch data via more specific,
+     *   secure queries if needed (which would necessitate a data structure change, e.g.,
+     *   user-specific subcollections).
+     *
+     * Denormalization for Authorization: To ensure fast and simple rules, this ruleset relies on
+     * denormalized ownership fields (e.g., `createdBy` on a resource, `studentId` on a booking)
+     * directly on the documents being secured. This avoids slow and costly `get()` calls to
+     * other documents during authorization checks.
+     *
+     * Structural Segregation: Using separate top-level collections for different entities
+     * (/users vs /resources) provides strong security boundaries and simplifies rule logic.
+     */
+
+    // --------------------------------------------------------------------------
+    // Helper Functions
+    // --------------------------------------------------------------------------
+
+    /**
+     * Checks if a user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Checks if the requesting user's UID matches the provided userId.
+     * This is the foundation of the document ownership model.
+     */
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    /**
+     * Checks if the requesting user is an administrator.
+     * Admin status is granted by the existence of a document in the /roles_admin
+     * collection with the user's UID as the document ID.
+     */
+    function isAdmin() {
+      return exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
+    }
+
+    /**
+     * Validates that the document being created correctly assigns ownership
+     * to the user creating it.
+     */
+    function isCreatingOwnDoc(ownerFieldName) {
+      return request.resource.data[ownerFieldName] == request.auth.uid;
+    }
+
+    /**
+    * Ensures a field critical to ownership or relationships is not changed
+    * during an update operation, preserving data integrity.
+    */
+    function isImmutable(fieldName) {
+      return request.resource.data[fieldName] == resource.data[fieldName];
+    }
+
+
+    // --------------------------------------------------------------------------
+    // Collection Rules
+    // --------------------------------------------------------------------------
+
+    /**
+     * @description Controls access to user profile data.
+     * @path /users/{userId}
+     * @allow A user (UID 'user_abc') can create, read, and update their own profile at /users/user_abc.
+     * @deny A user (UID 'user_xyz') cannot read or write to /users/user_abc.
+     * @principle Restricts access to a user's own data tree and prevents user enumeration by non-admins.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isOwner(userId) || isAdmin();
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    /**
+     * @description Controls access to resources like classrooms and labs.
+     * @path /resources/{resourceId}
+     * @allow Any authenticated user can read resources. A user can (create) a resource if they set the `createdBy` field to their own UID. An existing resource can be (update)d by its creator.
+     * @deny A user cannot (update) or (delete) a resource they did not create. A user cannot create a resource and assign it to someone else.
+     * @principle Implements a "Public Read with Owner-Only Writes" pattern, with ownership defined by the `createdBy` field.
+     */
+    match /resources/{resourceId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isCreatingOwnDoc('createdBy');
+      allow update: if (isOwner(resource.data.createdBy) || isAdmin()) && isImmutable('createdBy');
+      allow delete: if isOwner(resource.data.createdBy) || isAdmin();
+    }
+
+    /**
+     * @description Controls access to scheduled sessions for resources.
+     * @path /sessions/{sessionId}
+     * @allow Any authenticated user can view session details. A user (assumed teacher) can (create) a session if they set `teacherId` to their own UID.
+     * @deny A user cannot (update) or (delete) a session where they are not the assigned teacher.
+     * @principle Implements a "Public Read with Owner-Only Writes" pattern, with ownership defined by the `teacherId` field.
+     */
+    match /sessions/{sessionId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isCreatingOwnDoc('teacherId');
+      allow update: if (isOwner(resource.data.teacherId) || isAdmin()) && isImmutable('teacherId');
+      allow delete: if isOwner(resource.data.teacherId) || isAdmin();
+    }
+
+    /**
+     * @description Controls access to student bookings for sessions.
+     * @path /bookings/{bookingId}
+     * @allow A student can (create) a booking for themselves. The student who made the booking can (get) and (delete) it.
+     * @deny A student cannot view another student's booking. Listing all bookings is forbidden for non-admins to protect privacy.
+     * @principle Enforces strict document ownership. Listing is disabled for non-admins on this top-level collection to prevent data leakage.
+     */
+    match /bookings/{bookingId} {
+      allow get: if isOwner(resource.data.studentId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isCreatingOwnDoc('studentId');
+      allow update: if false; // Bookings are typically created and deleted, not updated.
+      allow delete: if isOwner(resource.data.studentId) || isAdmin();
+    }
+
+    /**
+     * @description Manages the collection that grants users administrative rights.
+     * @path /roles_admin/{userId}
+     * @allow Any signed-in user can check if another user is an admin (read-only).
+     * @deny No user can write to this collection via client-side requests. This prevents self-assigning admin privileges.
+     * @principle Secures a critical roles collection by making it read-only. Modifications must be performed by a trusted server environment (e.g., Cloud Functions).
+     */
+    match /roles_admin/{userId} {
+      allow get, list: if isSignedIn();
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,302 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the InfraNexus application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "User's full name."
+        },
+        "email": {
+          "type": "string",
+          "description": "User's email address.",
+          "format": "email"
+        },
+        "role": {
+          "type": "string",
+          "description": "User's role within the application (student or teacher)."
+        },
+        "rollNo": {
+          "type": "string",
+          "description": "University roll number (for students).",
+          "format": "string"
+        },
+        "regNo": {
+          "type": "string",
+          "description": "Registration number (for students)."
+        },
+        "facultyId": {
+          "type": "string",
+          "description": "Faculty ID (for teachers)."
+        },
+        "department": {
+          "type": "string",
+          "description": "User's department."
+        },
+        "course": {
+          "type": "string",
+          "description": "User's course (for students)."
+        },
+        "year": {
+          "type": "number",
+          "description": "User's year of study (for students)."
+        },
+        "isBlocked": {
+          "type": "boolean",
+          "description": "Indicates if the user is blocked from accessing the application."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp of when the user was created.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "email",
+        "role",
+        "department",
+        "isBlocked",
+        "createdAt"
+      ]
+    },
+    "Resource": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Resource",
+      "type": "object",
+      "description": "Represents a resource such as a classroom or lab.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the resource entity."
+        },
+        "type": {
+          "type": "string",
+          "description": "Type of resource (class or lab)."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the resource."
+        },
+        "roomNumber": {
+          "type": "string",
+          "description": "Room number of the resource."
+        },
+        "floor": {
+          "type": "string",
+          "description": "Floor where the resource is located."
+        },
+        "capacity": {
+          "type": "number",
+          "description": "Maximum capacity of the resource."
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Resource) User ID of the teacher who created the resource."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp of when the resource was created.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "name",
+        "roomNumber",
+        "floor",
+        "capacity",
+        "createdBy",
+        "createdAt"
+      ]
+    },
+    "Session": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Session",
+      "type": "object",
+      "description": "Represents a session scheduled for a resource.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the session entity."
+        },
+        "resourceId": {
+          "type": "string",
+          "description": "Reference to Resource. (Relationship: Resource 1:N Session) ID of the resource for this session."
+        },
+        "teacherId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Session) ID of the teacher who is conducting the session."
+        },
+        "teacherName": {
+          "type": "string",
+          "description": "Name of the teacher conducting the session."
+        },
+        "startTime": {
+          "type": "string",
+          "description": "Start time of the session.",
+          "format": "date-time"
+        },
+        "endTime": {
+          "type": "string",
+          "description": "End time of the session.",
+          "format": "date-time"
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Indicates if the session is currently active."
+        }
+      },
+      "required": [
+        "id",
+        "resourceId",
+        "teacherId",
+        "teacherName",
+        "startTime",
+        "endTime",
+        "isActive"
+      ]
+    },
+    "Booking": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Booking",
+      "type": "object",
+      "description": "Represents a booking made by a student for a session.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the booking entity."
+        },
+        "sessionId": {
+          "type": "string",
+          "description": "Reference to Session. (Relationship: Session 1:N Booking) ID of the session for which the booking is made."
+        },
+        "resourceId": {
+          "type": "string",
+          "description": "Reference to Resource. (Relationship: Resource 1:N Booking) ID of the resource for which booking is made."
+        },
+        "studentId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Booking) ID of the student who made the booking."
+        },
+        "studentName": {
+          "type": "string",
+          "description": "Name of the student who made the booking."
+        },
+        "bookedAt": {
+          "type": "string",
+          "description": "Timestamp of when the booking was made.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "sessionId",
+        "resourceId",
+        "studentId",
+        "studentName",
+        "bookedAt"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profiles. Uses path-based ownership for security.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/resources/{resourceId}",
+        "definition": {
+          "entityName": "Resource",
+          "schema": {
+            "$ref": "#/backend/entities/Resource"
+          },
+          "description": "Stores resource data (classrooms, labs). The `createdBy` field is denormalized to enable authorization independence, allowing rules to check the creator directly without additional `get()` calls.",
+          "params": [
+            {
+              "name": "resourceId",
+              "description": "The unique identifier for the resource."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/sessions/{sessionId}",
+        "definition": {
+          "entityName": "Session",
+          "schema": {
+            "$ref": "#/backend/entities/Session"
+          },
+          "description": "Stores session data. Includes denormalized `teacherId` and `teacherName` fields to ensure authorization independence and simplify security rules. Allows direct checks on the teacher creating/modifying the session.",
+          "params": [
+            {
+              "name": "sessionId",
+              "description": "The unique identifier for the session."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/bookings/{bookingId}",
+        "definition": {
+          "entityName": "Booking",
+          "schema": {
+            "$ref": "#/backend/entities/Booking"
+          },
+          "description": "Stores booking data. Each booking references a session, resource, and student.",
+          "params": [
+            {
+              "name": "bookingId",
+              "description": "The unique identifier for the booking."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/roles_admin/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Collection to store admin users. Existence in this collection grants admin privileges.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the admin user."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore data structure is designed to support a secure and scalable campus resource booking application (InfraNexus), prioritizing authorization independence, clarity, and ease of debugging. The structure incorporates denormalization techniques to eliminate `get()` calls in security rules, enabling atomic operations and simplifying security logic.\n\n*   **Authorization Independence:**  The `Resource` documents include the `createdBy` field, which allows for simple security rules without needing to query user data. Session documents include denormalized `teacherId` and `teacherName` to guarantee authorization independence.\n*   **Structural Segregation:**  User data and resource data are stored in separate collections, ensuring that different security requirements can be applied to each.\n*   **Access Modeling:** Path-based ownership `/users/{userId}` for user profiles, `/users/{userId}/resources/{resourceId}` for user-owned resources, and membership maps are utilized.\n*   **QAPs (Rules are not Filters):** The data structure enables secure `list` operations, particularly for resources and sessions. The separation of user-owned data into subcollections like `/users/{userId}/resources/{resourceId}` ensures that listing resources can be efficiently secured using path-based rules.\n\nThe structure uses a combination of path-based ownership and denormalization. This minimizes the reliance on complex rule logic and enables efficient and secure data access patterns. For example, each session denormalizes the `teacherId` and `teacherName`. This denormalization ensures that listing sessions can be secured effectively without requiring `get()` calls in the security rules.\n\nTo secure global roles DBAC is used with dedicated collections e.g. `/roles_admin/{uid}`.\n\nThis design provides a clear, maintainable, and secure foundation for the InfraNexus application."
+  }
+}
