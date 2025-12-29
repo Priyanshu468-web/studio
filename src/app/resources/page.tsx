@@ -13,6 +13,7 @@ import { useMemoFirebase } from '@/firebase/provider';
 import type { Resource } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 
 function ResourceCard({ resource }: { resource: Resource }) {
     return (
@@ -44,16 +45,17 @@ function ResourceCard({ resource }: { resource: Resource }) {
 
 export default function ResourcesPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const { user } = useAuth();
+  const { user, loading: isAuthLoading } = useAuth();
   const db = useFirestore();
 
   const resourcesQuery = useMemoFirebase(
-    () => collection(db, 'resources'),
-    [db]
+    () => (user ? collection(db, 'resources') : null),
+    [db, user]
   );
-  const { data: resources, isLoading } = useCollection<Resource>(resourcesQuery);
+  const { data: resources, isLoading: isResourcesLoading } = useCollection<Resource>(resourcesQuery);
 
   const isTeacher = user?.role === 'teacher';
+  const isLoading = isAuthLoading || isResourcesLoading;
 
   return (
     <DashboardLayout>
@@ -73,7 +75,15 @@ export default function ResourcesPage() {
         </div>
 
         <div className="grid gap-6 pt-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {isLoading && <p className="text-muted-foreground col-span-full">Loading resources...</p>}
+          {isLoading && Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="flex flex-col space-y-3">
+              <Skeleton className="h-[125px] w-full rounded-xl" />
+              <div className="space-y-2">
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-4 w-1/2" />
+              </div>
+            </div>
+          ))}
           {!isLoading && resources && resources.length > 0 ? (
              resources.map((resource) => (
                 <ResourceCard key={resource.id} resource={resource} />
