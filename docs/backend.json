@@ -233,6 +233,26 @@
         }
       },
       {
+        "path": "/users/{userId}/bookings/{bookingId}",
+        "definition": {
+          "entityName": "Booking",
+          "schema": {
+            "$ref": "#/backend/entities/Booking"
+          },
+          "description": "Stores booking data for a specific user. This subcollection structure ensures a user can only query their own bookings.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            },
+            {
+              "name": "bookingId",
+              "description": "The unique identifier for the booking."
+            }
+          ]
+        }
+      },
+      {
         "path": "/resources/{resourceId}",
         "definition": {
           "entityName": "Resource",
@@ -265,22 +285,6 @@
         }
       },
       {
-        "path": "/bookings/{bookingId}",
-        "definition": {
-          "entityName": "Booking",
-          "schema": {
-            "$ref": "#/backend/entities/Booking"
-          },
-          "description": "Stores booking data. Each booking references a session, resource, and student.",
-          "params": [
-            {
-              "name": "bookingId",
-              "description": "The unique identifier for the booking."
-            }
-          ]
-        }
-      },
-      {
         "path": "/roles_admin/{userId}",
         "definition": {
           "entityName": "User",
@@ -297,6 +301,7 @@
         }
       }
     ],
-    "reasoning": "The Firestore data structure is designed to support a secure and scalable campus resource booking application (InfraNexus), prioritizing authorization independence, clarity, and ease of debugging. The structure incorporates denormalization techniques to eliminate `get()` calls in security rules, enabling atomic operations and simplifying security logic.\n\n*   **Authorization Independence:**  The `Resource` documents include the `createdBy` field, which allows for simple security rules without needing to query user data. Session documents include denormalized `teacherId` and `teacherName` to guarantee authorization independence.\n*   **Structural Segregation:**  User data and resource data are stored in separate collections, ensuring that different security requirements can be applied to each.\n*   **Access Modeling:** Path-based ownership `/users/{userId}` for user profiles, `/users/{userId}/resources/{resourceId}` for user-owned resources, and membership maps are utilized.\n*   **QAPs (Rules are not Filters):** The data structure enables secure `list` operations, particularly for resources and sessions. The separation of user-owned data into subcollections like `/users/{userId}/resources/{resourceId}` ensures that listing resources can be efficiently secured using path-based rules.\n\nThe structure uses a combination of path-based ownership and denormalization. This minimizes the reliance on complex rule logic and enables efficient and secure data access patterns. For example, each session denormalizes the `teacherId` and `teacherName`. This denormalization ensures that listing sessions can be secured effectively without requiring `get()` calls in the security rules.\n\nTo secure global roles DBAC is used with dedicated collections e.g. `/roles_admin/{uid}`.\n\nThis design provides a clear, maintainable, and secure foundation for the InfraNexus application."
+    "reasoning": "The Firestore data structure is designed to support a secure and scalable campus resource booking application (InfraNexus), prioritizing authorization independence, clarity, and ease of debugging. The structure incorporates denormalization techniques to eliminate `get()` calls in security rules, enabling atomic operations and simplifying security logic.\n\n*   **Authorization Independence:**  The `Resource` documents include the `createdBy` field, which allows for simple security rules without needing to query user data. Session documents include denormalized `teacherId` and `teacherName` to guarantee authorization independence.\n*   **Structural Segregation:**  User data and resource data are stored in separate collections, ensuring that different security requirements can be applied to each. Bookings are now stored in a subcollection under each user, which is a best practice for ensuring users can only query their own data.\n*   **Access Modeling:** Path-based ownership `/users/{userId}` for user profiles and `/users/{userId}/bookings/{bookingId}` for user-owned bookings is the primary security model.\n*   **QAPs (Rules are not Filters):** The data structure enables secure `list` operations. By placing bookings in a subcollection (`/users/{userId}/bookings/{bookingId}`), security rules can easily restrict list operations to only the user who owns that data path, preventing data leakage between users.\n\nThe structure uses a combination of path-based ownership and denormalization. This minimizes the reliance on complex rule logic and enables efficient and secure data access patterns.\n\nTo secure global roles DBAC is used with dedicated collections e.g. `/roles_admin/{uid}`.\n\nThis design provides a clear, maintainable, and secure foundation for the InfraNexus application."
   }
 }
+    

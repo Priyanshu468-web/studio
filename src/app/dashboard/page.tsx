@@ -42,7 +42,7 @@ function SessionCard({ session, onBook, isBooked, canBook }: { session: Session;
   )
 }
 
-function ResourceCard({ resource, sessions, userBookings, user, onNewSession }: { resource: Resource; sessions: Session[]; userBookings: Booking[]; user: any; onNewSession: (resource: Resource) => void; }) {
+function ResourceCard({ resource, sessions, user, onNewSession }: { resource: Resource; sessions: Session[]; user: any; onNewSession: (resource: Resource) => void; }) {
   const resourceSessions = sessions.filter(s => s.resourceId === resource.id && s.isActive);
   const isTeacher = user?.role === 'teacher';
 
@@ -58,8 +58,8 @@ function ResourceCard({ resource, sessions, userBookings, user, onNewSession }: 
     try {
         const batch = writeBatch(db);
 
-        // 1. Create a new booking document
-        const bookingRef = doc(collection(db, 'bookings'));
+        // 1. Create a new booking document IN THE USER'S SUBCOLLECTION
+        const bookingRef = doc(collection(db, 'users', user.id, 'bookings'));
         batch.set(bookingRef, {
             id: bookingRef.id,
             sessionId: session.id,
@@ -81,8 +81,8 @@ function ResourceCard({ resource, sessions, userBookings, user, onNewSession }: 
     } catch (error: any) {
         console.error("Booking failed:", error);
         errorEmitter.emit('permission-error', new FirestorePermissionError({
-            path: `sessions/${session.id} or /bookings`,
-            operation: 'update',
+            path: `sessions/${session.id} or /users/${user.id}/bookings`,
+            operation: 'write',
         }));
         toast({ variant: 'destructive', title: 'Booking Failed', description: error.message });
     }
@@ -163,7 +163,7 @@ export default function DashboardPage() {
   const { data: sessions, isLoading: isSessionsLoading } = useCollection<Session>(sessionsQuery);
 
   const userBookingsQuery = useMemoFirebase(
-    () => (user ? query(collection(db, 'bookings'), where('studentId', '==', user.id)) : null),
+    () => (user ? collection(db, 'users', user.id, 'bookings') : null),
     [db, user]
   );
   const { data: userBookings, isLoading: isUserBookingsLoading } = useCollection<Booking>(userBookingsQuery);
@@ -234,9 +234,9 @@ export default function DashboardPage() {
                 </div>
                 </div>
             ))}
-            {!isLoading && resources && sessions && userBookings && user ? (
+            {!isLoading && resources && sessions && user ? (
                 resources.map((resource) => (
-                    <ResourceCard key={resource.id} resource={resource} sessions={sessions} userBookings={userBookings} user={user} onNewSession={handleNewSessionClick} />
+                    <ResourceCard key={resource.id} resource={resource} sessions={sessions} user={user} onNewSession={handleNewSessionClick} />
                 ))
             ) : !isLoading ? (
                 <p className="text-muted-foreground col-span-full">
@@ -256,3 +256,4 @@ export default function DashboardPage() {
     </DashboardLayout>
   );
 }
+    
