@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
@@ -30,7 +30,7 @@ import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore } from '@/firebase';
 import { useAuth } from '@/hooks/use-auth';
-import { addDoc, collection, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { addDoc, collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import type { Resource } from '@/lib/types';
 import { errorEmitter } from '@/firebase';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -63,6 +63,13 @@ export function CreateBookingDialog({ isOpen, onOpenChange, resource }: CreateBo
       endTime: '',
     },
   });
+
+  // Reset form when dialog is closed
+  useEffect(() => {
+    if (!isOpen) {
+      form.reset();
+    }
+  }, [isOpen, form]);
   
   const parseTime = (date: Date, timeStr: string) => {
     const [time, modifier] = timeStr.split(' ');
