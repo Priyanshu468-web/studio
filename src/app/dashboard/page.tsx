@@ -1,69 +1,81 @@
-import { DashboardLayout } from "@/components/dashboard-layout";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+'use client';
+
+import { DashboardLayout } from '@/components/dashboard-layout';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { useAuth } from '@/hooks/use-auth';
+import { useCollection } from '@/firebase';
+import { collection } from 'firebase/firestore';
+import { useFirestore } from '@/firebase';
+import { useMemoFirebase } from '@/firebase/provider';
+import type { Resource } from '@/lib/types';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Building, Users, PlusCircle } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { useState } from 'react';
+import { CreateBookingDialog } from '@/components/create-booking-dialog';
+
+function ResourceCard({ resource, onBook }: { resource: Resource; onBook: (resource: Resource) => void; }) {
+  return (
+    <Card className="flex flex-col">
+      <CardHeader>
+        <CardTitle className="tracking-tight text-xl">{resource.name}</CardTitle>
+        <CardDescription>
+          {resource.type === 'class' ? 'Classroom' : 'Laboratory'}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex-grow">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Building className="h-4 w-4" />
+          <span>
+            Room {resource.roomNumber}, Floor {resource.floor}
+          </span>
+        </div>
+        <div className="flex items-center gap-2 mt-2 text-sm text-muted-foreground">
+          <Users className="h-4 w-4" />
+          <span>Capacity: {resource.capacity}</span>
+        </div>
+      </CardContent>
+      <CardFooter className="flex justify-between">
+          <Badge variant={resource.type === 'class' ? 'default' : 'secondary'}>{resource.type}</Badge>
+          <Button size="sm" onClick={() => onBook(resource)}>Book Now</Button>
+      </CardFooter>
+    </Card>
+  );
+}
+
 
 export default function DashboardPage() {
+  const { user, loading: isAuthLoading } = useAuth();
+  const db = useFirestore();
+  const [isBookDialogOpen, setIsBookDialogOpen] = useState(false);
+  const [selectedResource, setSelectedResource] = useState<Resource | null>(null);
+
+  const resourcesQuery = useMemoFirebase(
+    () => (user ? collection(db, 'resources') : null),
+    [db, user]
+  );
+  const { data: resources, isLoading: isResourcesLoading } = useCollection<Resource>(resourcesQuery);
+
+  const isLoading = isAuthLoading || isResourcesLoading;
+
+  const handleBookClick = (resource: Resource) => {
+    setSelectedResource(resource);
+    setIsBookDialogOpen(true);
+  };
+
   return (
     <DashboardLayout>
       <div className="space-y-4">
-        <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
-        <p className="text-muted-foreground">
-          Welcome to InfraNexus. Here&apos;s an overview of campus resources.
-        </p>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">
-                Total Resources
-              </CardTitle>
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                className="h-4 w-4 text-muted-foreground"
-              >
-                <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
-              </svg>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">42</div>
-              <p className="text-xs text-muted-foreground">
-                Classrooms & Labs
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">
-                Active Sessions
-              </CardTitle>
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                className="h-4 w-4 text-muted-foreground"
-              >
-                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                <circle cx="9" cy="7" r="4" />
-                <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-              </svg>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">+5</div>
-              <p className="text-xs text-muted-foreground">
-                Currently open for booking
-              </p>
-            </CardContent>
-          </Card>
+        <div className="flex items-center justify-between">
+            <div>
+                <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
+                <p className="text-muted-foreground">
+                Welcome to InfraNexus. Here&apos;s an overview of campus resources.
+                </p>
+            </div>
         </div>
+
         <Card>
           <CardHeader>
             <CardTitle>Your Upcoming Bookings</CardTitle>
@@ -72,7 +84,38 @@ export default function DashboardPage() {
             <p className="text-muted-foreground">You have no upcoming bookings.</p>
           </CardContent>
         </Card>
+
+        <div className="pt-4">
+            <h2 className="text-2xl font-bold tracking-tight mb-4">Available Resources</h2>
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {isLoading && Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="flex flex-col space-y-3">
+                <Skeleton className="h-[125px] w-full rounded-xl" />
+                <div className="space-y-2">
+                    <Skeleton className="h-4 w-3/4" />
+                    <Skeleton className="h-4 w-1/2" />
+                </div>
+                </div>
+            ))}
+            {!isLoading && resources && resources.length > 0 ? (
+                resources.map((resource) => (
+                    <ResourceCard key={resource.id} resource={resource} onBook={handleBookClick} />
+                ))
+            ) : !isLoading ? (
+                <p className="text-muted-foreground col-span-full">
+                No resources available at the moment.
+                </p>
+            ): null}
+            </div>
+        </div>
       </div>
+      {selectedResource && (
+        <CreateBookingDialog
+            isOpen={isBookDialogOpen}
+            onOpenChange={setIsBookDialogOpen}
+            resource={selectedResource}
+        />
+      )}
     </DashboardLayout>
   );
 }

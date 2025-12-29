@@ -1,4 +1,5 @@
 import type { User as FirebaseUser } from 'firebase/auth';
+import { FieldValue } from 'firebase/firestore';
 
 export interface User {
   id: string;
@@ -45,5 +46,5 @@ export interface Booking {
   resourceId: string;
   studentId: string;
   studentName: string;
-  bookedAt: number; // timestamp
+  bookedAt: FieldValue; // serverTimestamp
 }
