@@ -11,16 +11,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { useAuth } from '@/hooks/use-auth';
+import { useUser, useAuth as useFirebaseAuth } from '@/firebase';
 import { signOut } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 import { LogOut, User as UserIcon } from 'lucide-react';
 import Link from 'next/link';
 import { Skeleton } from './ui/skeleton';
+import { useAuth } from '@/hooks/use-auth';
 
 export function UserNav() {
-  const { user, loading } = useAuth();
+  const { user: appUser, loading } = useAuth();
+  const auth = useFirebaseAuth();
   const router = useRouter();
 
   const handleSignOut = async () => {
@@ -32,7 +33,7 @@ export function UserNav() {
     return <Skeleton className="h-10 w-full rounded-md" />;
   }
   
-  if (!user) {
+  if (!appUser) {
     return null;
   }
 
@@ -50,21 +51,21 @@ export function UserNav() {
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" className="relative h-10 w-full justify-start gap-2">
           <Avatar className="h-8 w-8">
-            <AvatarImage src={`https://avatar.vercel.sh/${user.email}.png`} alt={user.name} />
-            <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
+            <AvatarImage src={`https://avatar.vercel.sh/${appUser.email}.png`} alt={appUser.name} />
+            <AvatarFallback>{getInitials(appUser.name)}</AvatarFallback>
           </Avatar>
           <div className="flex flex-col items-start truncate">
-            <span className="text-sm font-medium truncate">{user.name}</span>
-            <span className="text-xs text-muted-foreground truncate">{user.email}</span>
+            <span className="text-sm font-medium truncate">{appUser.name}</span>
+            <span className="text-xs text-muted-foreground truncate">{appUser.email}</span>
           </div>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-56" align="end" forceMount>
         <DropdownMenuLabel className="font-normal">
           <div className="flex flex-col space-y-1">
-            <p className="text-sm font-medium leading-none">{user.name}</p>
+            <p className="text-sm font-medium leading-none">{appUser.name}</p>
             <p className="text-xs leading-none text-muted-foreground">
-              {user.email}
+              {appUser.email}
             </p>
           </div>
         </DropdownMenuLabel>

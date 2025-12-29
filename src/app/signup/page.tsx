@@ -20,7 +20,7 @@ import { InfraNexusLogo } from '@/components/icons';
 import { User, GraduationCap, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
-import { auth, db } from '@/lib/firebase';
+import { useAuth, useFirestore } from '@/firebase';
 import { doc, setDoc } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
@@ -54,6 +54,8 @@ const SignupForm = ({ role }: { role: Role }) => {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
   const { toast } = useToast();
+  const auth = useAuth();
+  const db = useFirestore();
   const schema = role === 'student' ? studentSchema : teacherSchema;
 
   const form = useForm<z.infer<typeof schema>>({
@@ -171,7 +173,7 @@ const SignupForm = ({ role }: { role: Role }) => {
             )} />
             
             <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? <Loader2 className="animate-spin" /> : 'Create Account'}
+              {loading- ? <Loader2 className="animate-spin" /> : 'Create Account'}
             </Button>
           </form>
         </Form>
