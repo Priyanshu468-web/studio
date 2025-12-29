@@ -173,7 +173,7 @@ const SignupForm = ({ role }: { role: Role }) => {
             )} />
             
             <Button type="submit" className="w-full" disabled={loading}>
-              {loading- ? <Loader2 className="animate-spin" /> : 'Create Account'}
+              {loading ? <Loader2 className="animate-spin" /> : 'Create Account'}
             </Button>
           </form>
         </Form>
