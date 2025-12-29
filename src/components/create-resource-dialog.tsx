@@ -56,8 +56,11 @@ export function CreateResourceDialog({ isOpen, onOpenChange }: CreateResourceDia
   const form = useForm<z.infer<typeof resourceSchema>>({
     resolver: zodResolver(resourceSchema),
     defaultValues: {
+        type: undefined,
         name: '',
         roomNumber: '',
+        floor: undefined,
+        capacity: undefined,
     },
   });
 
