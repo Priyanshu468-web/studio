@@ -31,7 +31,8 @@ import {
 } from '@/components/ui/select';
 import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { useAuth, useFirestore } from '@/firebase';
+import { useFirestore } from '@/firebase';
+import { useAuth } from '@/hooks/use-auth';
 import { addDoc, collection } from 'firebase/firestore';
 
 const resourceSchema = z.object({
@@ -56,11 +57,11 @@ export function CreateResourceDialog({ isOpen, onOpenChange }: CreateResourceDia
   const form = useForm<z.infer<typeof resourceSchema>>({
     resolver: zodResolver(resourceSchema),
     defaultValues: {
-        type: undefined,
-        name: '',
-        roomNumber: '',
-        floor: '' as any,
-        capacity: '' as any,
+      type: undefined,
+      name: '',
+      roomNumber: '',
+      floor: '' as any,
+      capacity: '' as any,
     },
   });
 
@@ -68,21 +69,21 @@ export function CreateResourceDialog({ isOpen, onOpenChange }: CreateResourceDia
 
   async function onSubmit(values: z.infer<typeof resourceSchema>) {
     if (!user) {
-        toast({
-            variant: 'destructive',
-            title: 'Error',
-            description: 'You must be logged in to create a resource.',
-        });
-        return;
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'You must be logged in to create a resource.',
+      });
+      return;
     }
 
     setLoading(true);
     try {
-        await addDoc(collection(db, 'resources'), {
-            ...values,
-            createdBy: user.id,
-            createdAt: Date.now(),
-        });
+      await addDoc(collection(db, 'resources'), {
+        ...values,
+        createdBy: user.id,
+        createdAt: Date.now(),
+      });
 
       toast({
         title: 'Success!',
@@ -91,6 +92,7 @@ export function CreateResourceDialog({ isOpen, onOpenChange }: CreateResourceDia
       form.reset();
       onOpenChange(false);
     } catch (error: any) {
+      console.error("Error creating resource: ", error);
       toast({
         variant: 'destructive',
         title: 'Uh oh! Something went wrong.',
